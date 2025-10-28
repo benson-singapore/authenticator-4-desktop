@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Google Auth Manager - macOS应用</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+            background: #f5f5f7;
+            color: #333;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+            background: white;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 240px;
+            background: #f5f5f7;
+            border-right: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .app-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .groups-section {
+            flex: 1;
+            padding: 12px 8px;
+            overflow-y: auto;
+        }
+
+        .groups-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #999;
+            padding: 0 12px 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .group-item {
+            padding: 10px 12px;
+            margin-bottom: 4px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .group-item:hover {
+            background: #e8e8e8;
+        }
+
+        .group-item.active {
+            background: #007AFF;
+            color: white;
+            font-weight: 500;
+        }
+
+        .group-icon {
+            width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .group-count {
+            margin-left: auto;
+            font-size: 12px;
+            opacity: 0.7;
+        }
+
+        .sidebar-footer {
+            padding: 12px 8px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .sidebar-btn {
+            width: 100%;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            background: #007AFF;
+            color: white;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            margin-bottom: 6px;
+        }
+
+        .sidebar-btn:hover {
+            background: #0051d5;
+        }
+
+        .sidebar-btn.secondary {
+            background: transparent;
+            color: #007AFF;
+            border: 1px solid #007AFF;
+        }
+
+        .sidebar-btn.secondary:hover {
+            background: #f0f0f0;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Top Bar */
+        .top-bar {
+            height: 60px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            gap: 16px;
+            background: white;
+        }
+
+        .search-box {
+            flex: 1;
+            max-width: 300px;
+            height: 36px;
+            background: #f5f5f7;
+            border: none;
+            border-radius: 8px;
+            padding: 0 12px;
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+
+        .search-box:focus {
+            outline: none;
+            background: #efefef;
+            box-shadow: 0 0 0 1px #ccc;
+        }
+
+        .top-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .icon-btn {
+            width: 36px;
+            height: 36px;
+            border: none;
+            background: #f5f5f7;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .icon-btn:hover {
+            background: #e8e8e8;
+        }
+
+        /* Accounts List */
+        .accounts-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 24px;
+        }
+
+        .accounts-empty {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #999;
+        }
+
+        .empty-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+            opacity: 0.5;
+        }
+
+        .account-card {
+            background: white;
+            border: 1px solid #e8e8e8;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .account-card:hover {
+            border-color: #ccc;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .account-color-tag {
+            width: 12px;
+            height: 40px;
+            border-radius: 6px;
+            flex-shrink: 0;
+        }
+
+        .account-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .account-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 4px;
+        }
+
+        .account-issuer {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .account-code-section {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .account-code {
+            font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
+            font-size: 16px;
+            font-weight: 600;
+            color: #007AFF;
+            letter-spacing: 2px;
+            min-width: 80px;
+            text-align: center;
+            padding: 8px 12px;
+            background: #f5f5f7;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .account-code:hover {
+            background: #e8e8e8;
+            cursor: pointer;
+        }
+
+        .code-progress {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: conic-gradient(#34C759 var(--progress), #e8e8e8 0);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: #999;
+            font-weight: 600;
+        }
+
+        .account-actions {
+            display: flex;
+            gap: 8px;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .account-card:hover .account-actions {
+            opacity: 1;
+        }
+
+        .action-btn {
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: #f5f5f7;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .action-btn:hover {
+            background: #e0e0e0;
+        }
+
+        /* Modal/Dialog Overlay */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: slideIn 0.2s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateY(-20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            font-size: 13px;
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .form-input,
+        .form-select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #d0d0d0;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            transition: all 0.2s ease;
+        }
+
+        .form-input:focus,
+        .form-select:focus {
+            outline: none;
+            border-color: #007AFF;
+            box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+        }
+
+        .form-input.monospace {
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+            letter-spacing: 1px;
+        }
+
+        .qr-section {
+            text-align: center;
+            padding: 20px;
+            background: #f5f5f7;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .qr-placeholder {
+            width: 200px;
+            height: 200px;
+            background: white;
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+            font-size: 48px;
+            color: #999;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .modal-btn.primary {
+            background: #007AFF;
+            color: white;
+        }
+
+        .modal-btn.primary:hover {
+            background: #0051d5;
+        }
+
+        .modal-btn.secondary {
+            background: #f5f5f7;
+            color: #333;
+            border: 1px solid #d0d0d0;
+        }
+
+        .modal-btn.secondary:hover {
+            background: #e8e8e8;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #d0d0d0;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #999;
+        }
+
+        /* Color tags */
+        .color-blue { background: #007AFF; }
+        .color-red { background: #FF3B30; }
+        .color-green { background: #34C759; }
+        .color-orange { background: #FF9500; }
+        .color-purple { background: #AF52DE; }
+        .color-yellow { background: #FFCC00; }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .sidebar {
+                width: 200px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .app-container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                max-height: 120px;
+                border-right: none;
+                border-bottom: 1px solid #e0e0e0;
+                flex-direction: row;
+            }
+
+            .groups-section {
+                flex: 1;
+                overflow-x: auto;
+            }
+
+            .sidebar-footer {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="app-title">
+                    <span>🔐</span>
+                    <span>Auth Manager</span>
+                </div>
+            </div>
+
+            <div class="groups-section">
+                <div class="groups-title">分组</div>
+                
+                <div class="group-item active">
+                    <div class="group-icon">📋</div>
+                    <span>全部账户</span>
+                    <div class="group-count">8</div>
+                </div>
+
+                <div class="group-item">
+                    <div class="group-icon">💼</div>
+                    <span>工作</span>
+                    <div class="group-count">3</div>
+                </div>
+
+                <div class="group-item">
+                    <div class="group-icon">👤</div>
+                    <span>个人</span>
+                    <div class="group-count">2</div>
+                </div>
+
+                <div class="group-item">
+                    <div class="group-icon">💳</div>
+                    <span>金融</span>
+                    <div class="group-count">2</div>
+                </div>
+
+                <div class="group-item">
+                    <div class="group-icon">🛒</div>
+                    <span>购物</span>
+                    <div class="group-count">1</div>
+                </div>
+            </div>
+
+            <div class="sidebar-footer">
+                <button class="sidebar-btn">+ 添加分组</button>
+                <button class="sidebar-btn secondary">⚙️ 设置</button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Top Bar -->
+            <div class="top-bar">
+                <input type="text" class="search-box" placeholder="搜索账户...">
+                <div class="top-actions">
+                    <button class="icon-btn" title="导入">📥</button>
+                    <button class="icon-btn" title="导出">📤</button>
+                    <button class="icon-btn" onclick="openAddModal()" title="添加账户">➕</button>
+                </div>
+            </div>
+
+            <!-- Accounts List -->
+            <div class="accounts-container">
+                <!-- Account Card 1 -->
+                <div class="account-card">
+                    <div class="account-color-tag color-blue"></div>
+                    <div class="account-info">
+                        <div class="account-name">Gmail</div>
+                        <div class="account-issuer">Google • 工作</div>
+                    </div>
+                    <div class="account-code-section">
+                        <div class="code-progress" style="--progress: 70%;">18</div>
+                        <div class="account-code">865 247</div>
+                    </div>
+                    <div class="account-actions">
+                        <button class="action-btn" title="编辑">✏️</button>
+                        <button class="action-btn" title="复制">📋</button>
+                        <button class="action-btn" title="删除">🗑️</button>
+                    </div>
+                </div>
+
+                <!-- Account Card 2 -->
+                <div class="account-card">
+                    <div class="account-color-tag color-red"></div>
+                    <div class="account-info">
+                        <div class="account-name">GitHub</div>
+                        <div class="account-issuer">GitHub • 工作</div>
+                    </div>
+                    <div class="account-code-section">
+                        <div class="code-progress" style="--progress: 45%;">13</div>
+                        <div class="account-code">427 156</div>
+                    </div>
+                    <div class="account-actions">
+                        <button class="action-btn" title="编辑">✏️</button>
+                        <button class="action-btn" title="复制">📋</button>
+                        <button class="action-btn" title="删除">🗑️</button>
+                    </div>
+                </div>
+
+                <!-- Account Card 3 -->
+                <div class="account-card">
+                    <div class="account-color-tag color-green"></div>
+                    <div class="account-info">
+                        <div class="account-name">Microsoft 365</div>
+                        <div class="account-issuer">Microsoft • 工作</div>
+                    </div>
+                    <div class="account-code-section">
+                        <div class="code-progress" style="--progress: 80%;">24</div>
+                        <div class="account-code">592 834</div>
+                    </div>
+                    <div class="account-actions">
+                        <button class="action-btn" title="编辑">✏️</button>
+                        <button class="action-btn" title="复制">📋</button>
+                        <button class="action-btn" title="删除">🗑️</button>
+                    </div>
+                </div>
+
+                <!-- Account Card 4 -->
+                <div class="account-card">
+                    <div class="account-color-tag color-orange"></div>
+                    <div class="account-info">
+                        <div class="account-name">Apple ID</div>
+                        <div class="account-issuer">Apple • 个人</div>
+                    </div>
+                    <div class="account-code-section">
+                        <div class="code-progress" style="--progress: 55%;">16</div>
+                        <div class="account-code">178 945</div>
+                    </div>
+                    <div class="account-actions">
+                        <button class="action-btn" title="编辑">✏️</button>
+                        <button class="action-btn" title="复制">📋</button>
+                        <button class="action-btn" title="删除">🗑️</button>
+                    </div>
+                </div>
+
+                <!-- Account Card 5 -->
+                <div class="account-card">
+                    <div class="account-color-tag color-purple"></div>
+                    <div class="account-info">
+                        <div class="account-name">Slack</div>
+                        <div class="account-issuer">Slack • 工作</div>
+                    </div>
+                    <div class="account-code-section">
+                        <div class="code-progress" style="--progress: 35%;">10</div>
+                        <div class="account-code">734 521</div>
+                    </div>
+                    <div class="account-actions">
+                        <button class="action-btn" title="编辑">✏️</button>
+                        <button class="action-btn" title="复制">📋</button>
+                        <button class="action-btn" title="删除">🗑️</button>
+                    </div>
+                </div>
+
+                <!-- Account Card 6 -->
+                <div class="account-card">
+                    <div class="account-color-tag color-yellow"></div>
+                    <div class="account-info">
+                        <div class="account-name">Figma</div>
+                        <div class="account-issuer">Figma • 个人</div>
+                    </div>
+                    <div class="account-code-section">
+                        <div class="code-progress" style="--progress: 65%;">19</div>
+                        <div class="account-code">856 429</div>
+                    </div>
+                    <div class="account-actions">
+                        <button class="action-btn" title="编辑">✏️</button>
+                        <button class="action-btn" title="复制">📋</button>
+                        <button class="action-btn" title="删除">🗑️</button>
+                    </div>
+                </div>
+
+                <!-- Account Card 7 -->
+                <div class="account-card">
+                    <div class="account-color-tag color-blue"></div>
+                    <div class="account-info">
+                        <div class="account-name">Bank Account</div>
+                        <div class="account-issuer">ICBC • 金融</div>
+                    </div>
+                    <div class="account-code-section">
+                        <div class="code-progress" style="--progress: 90%;">27</div>
+                        <div class="account-code">649 173</div>
+                    </div>
+                    <div class="account-actions">
+                        <button class="action-btn" title="编辑">✏️</button>
+                        <button class="action-btn" title="复制">📋</button>
+                        <button class="action-btn" title="删除">🗑️</button>
+                    </div>
+                </div>
+
+                <!-- Account Card 8 -->
+                <div class="account-card">
+                    <div class="account-color-tag color-red"></div>
+                    <div class="account-info">
+                        <div class="account-name">Amazon</div>
+                        <div class="account-issuer">Amazon • 购物</div>
+                    </div>
+                    <div class="account-code-section">
+                        <div class="code-progress" style="--progress: 25%;">7</div>
+                        <div class="account-code">512 847</div>
+                    </div>
+                    <div class="account-actions">
+                        <button class="action-btn" title="编辑">✏️</button>
+                        <button class="action-btn" title="复制">📋</button>
+                        <button class="action-btn" title="删除">🗑️</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Account Modal -->
+    <div class="modal-overlay" id="addModal">
+        <div class="modal">
+            <div class="modal-title">添加新账户</div>
+
+            <div class="form-group">
+                <div class="qr-section">
+                    <div style="margin-bottom: 12px;">📱 扫描二维码</div>
+                    <div class="qr-placeholder">
+                        📷
+                    </div>
+                    <div style="margin-top: 12px; font-size: 12px; color: #999;">
+                        点击相机图标扫描二维码
+                    </div>
+                </div>
+            </div>
+
+            <div style="text-align: center; color: #999; margin: 16px 0; font-size: 12px;">
+                ── 或 ──
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">账户名称</label>
+                <input type="text" class="form-input" placeholder="例如：Gmail">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">发行方（可选）</label>
+                <input type="text" class="form-input" placeholder="例如：Google">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">秘钥</label>
+                <input type="text" class="form-input monospace" placeholder="例如：JBSWY3DPEHPK3PXP">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">分组</label>
+                <select class="form-select">
+                    <option>工作</option>
+                    <option>个人</option>
+                    <option>金融</option>
+                    <option>购物</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">颜色标签</label>
+                <div style="display: flex; gap: 8px;">
+                    <div style="width: 32px; height: 32px; background: #007AFF; border-radius: 6px; cursor: pointer; border: 2px solid transparent;" onclick="selectColor(this)"></div>
+                    <div style="width: 32px; height: 32px; background: #FF3B30; border-radius: 6px; cursor: pointer; border: 2px solid transparent;" onclick="selectColor(this)"></div>
+                    <div style="width: 32px; height: 32px; background: #34C759; border-radius: 6px; cursor: pointer; border: 2px solid transparent;" onclick="selectColor(this)"></div>
+                    <div style="width: 32px; height: 32px; background: #FF9500; border-radius: 6px; cursor: pointer; border: 2px solid transparent;" onclick="selectColor(this)"></div>
+                    <div style="width: 32px; height: 32px; background: #AF52DE; border-radius: 6px; cursor: pointer; border: 2px solid transparent;" onclick="selectColor(this)"></div>
+                    <div style="width: 32px; height: 32px; background: #FFCC00; border-radius: 6px; cursor: pointer; border: 2px solid transparent;" onclick="selectColor(this)"></div>
+                </div>
+            </div>
+
+            <div class="modal-buttons">
+                <button class="modal-btn secondary" onclick="closeAddModal()">取消</button>
+                <button class="modal-btn primary" onclick="addAccount()">添加</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openAddModal() {
+            document.getElementById('addModal').classList.add('active');
+        }
+
+        function closeAddModal() {
+            document.getElementById('addModal').classList.remove('active');
+        }
+
+        function selectColor(element) {
+            // 清除其他选中状态
+            document.querySelectorAll('[onclick="selectColor(this)"]').forEach(el => {
+                el.style.borderColor = 'transparent';
+            });
+            // 设置当前选中
+            element.style.borderColor = '#333';
+        }
+
+        function addAccount() {
+            alert('账户已添加！');
+            closeAddModal();
+        }
+
+        // 关闭模态框 - 点击外部区域
+        document.getElementById('addModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeAddModal();
+            }
+        });
+
+        // 模拟验证码动态更新
+        let timeRemaining = 30;
+        
+        setInterval(() => {
+            timeRemaining--;
+            if (timeRemaining <= 0) {
+                timeRemaining = 30;
+                // 更新所有验证码
+                updateCodes();
+            }
+            
+            // 更新所有进度条
+            const progressBars = document.querySelectorAll('.code-progress');
+            progressBars.forEach(bar => {
+                const remaining = timeRemaining;
+                const progress = (remaining / 30) * 100;
+                bar.style.setProperty('--progress', progress + '%');
+                bar.textContent = remaining;
+            });
+        }, 1000);
+
+        function updateCodes() {
+            const codes = document.querySelectorAll('.account-code');
+            codes.forEach(code => {
+                // 生成随机6位数字验证码
+                const newCode = Math.random().toString().slice(2, 8);
+                const formatted = newCode.slice(0, 3) + ' ' + newCode.slice(3, 6);
+                code.textContent = formatted;
+            });
+        }
+
+        // 复制验证码到剪贴板
+        document.querySelectorAll('.account-code').forEach(code => {
+            code.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const text = this.textContent.replace(/\s/g, '');
+                navigator.clipboard.writeText(text).then(() => {
+                    // 显示复制成功提示
+                    const original = this.textContent;
+                    this.textContent = '已复制';
+                    setTimeout(() => {
+                        this.textContent = original;
+                    }, 1500);
+                });
+            });
+        });
+
+        // 搜索功能
+        document.querySelector('.search-box').addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            const cards = document.querySelectorAll('.account-card');
+            cards.forEach(card => {
+                const name = card.querySelector('.account-name').textContent.toLowerCase();
+                const issuer = card.querySelector('.account-issuer').textContent.toLowerCase();
+                if (name.includes(searchTerm) || issuer.includes(searchTerm)) {
+                    card.style.display = 'flex';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        });
+
+        // 分组过滤
+        document.querySelectorAll('.group-item').forEach(item => {
+            item.addEventListener('click', function() {
+                // 移除其他活跃状态
+                document.querySelectorAll('.group-item').forEach(i => {
+                    i.classList.remove('active');
+                });
+                // 设置当前为活跃
+                this.classList.add('active');
+            });
+        });
+    </script>
+</body>
+</html>
