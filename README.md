@@ -2,6 +2,11 @@
 
 Enhanced TOTP authentication manager for macOS built with Tauri, Rust, Next.js, and shadcn/ui.
 
+## Screenshots
+
+![Screenshot 1](doc/screenshot1.png)
+![Screenshot 2](doc/screenshot2.png)
+
 ## Features
 
 - 🔐 Secure TOTP code generation
