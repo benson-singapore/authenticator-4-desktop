@@ -111,19 +111,63 @@ pub async fn rename_group(
     old_name: String,
     new_name: String,
 ) -> Result<(), String> {
+    rename_group_in_pool(pool.inner(), &old_name, &new_name).await
+}
+
+async fn rename_group_in_pool(pool: &SqlitePool, old_name: &str, new_name: &str) -> Result<(), String> {
+    if old_name == "默认" { return Err("默认分组不能重命名".to_string()); }
     if new_name.trim().is_empty() {
         return Err("New group name cannot be empty".to_string());
     }
     
-    // Update all accounts with the old group name to the new group name
+    // Rename the group and its accounts together, including empty groups.
+    let mut transaction = pool.begin().await.map_err(|e| e.to_string())?;
+    let renamed = sqlx::query("UPDATE groups SET name = ? WHERE name = ?")
+        .bind(new_name.trim())
+        .bind(old_name)
+        .execute(&mut *transaction)
+        .await
+        .map_err(|e| {
+            if e.to_string().contains("UNIQUE constraint failed") {
+                "分组名称已存在".to_string()
+            } else { e.to_string() }
+        })?;
+    if renamed.rows_affected() == 0 { return Err("分组不存在".to_string()); }
     sqlx::query(r#"UPDATE accounts SET "group" = ? WHERE "group" = ?"#)
         .bind(new_name.trim())
-        .bind(&old_name)
-        .execute(pool.inner())
+        .bind(old_name)
+        .execute(&mut *transaction)
         .await
         .map_err(|e| e.to_string())?;
 
+    transaction.commit().await.map_err(|e| e.to_string())?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    #[tokio::test]
+    async fn rename_groups_keeps_accounts_and_empty_groups_consistent() {
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::query("CREATE TABLE groups (name TEXT PRIMARY KEY)").execute(&pool).await.unwrap();
+        sqlx::query(r#"CREATE TABLE accounts (id TEXT PRIMARY KEY, "group" TEXT)"#).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO groups VALUES ('默认'), ('empty'), ('source'), ('taken')").execute(&pool).await.unwrap();
+        sqlx::query(r#"INSERT INTO accounts VALUES ('fixture', 'source')"#).execute(&pool).await.unwrap();
+        rename_group_in_pool(&pool, "empty", "renamed empty").await.unwrap();
+        rename_group_in_pool(&pool, "source", "renamed source").await.unwrap();
+        let group: String = sqlx::query_scalar(r#"SELECT "group" FROM accounts WHERE id = 'fixture'"#).fetch_one(&pool).await.unwrap();
+        assert_eq!(group, "renamed source");
+        assert!(rename_group_in_pool(&pool, "renamed source", "taken").await.is_err());
+        assert!(rename_group_in_pool(&pool, "默认", "other").await.is_err());
+        assert!(rename_group_in_pool(&pool, "missing", "other").await.is_err());
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM groups WHERE name IN ('renamed empty', 'renamed source')").fetch_one(&pool).await.unwrap();
+        assert_eq!(count, 2);
+        let unchanged: String = sqlx::query_scalar(r#"SELECT "group" FROM accounts WHERE id = 'fixture'"#).fetch_one(&pool).await.unwrap();
+        assert_eq!(unchanged, "renamed source");
+    }
 }
 
 #[tauri::command]

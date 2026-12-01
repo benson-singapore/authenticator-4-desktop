@@ -60,11 +60,12 @@ impl AuthService {
         // Remove spaces and convert to uppercase
         let clean = s.replace(' ', "").to_uppercase();
         
+        if clean.is_empty() {
+            return Err(AppError::InvalidSecret);
+        }
         let result = base32::decode(Alphabet::RFC4648 { padding: false }, &clean)
-            .ok_or_else(|| {
-                eprintln!("❌ Base32 decode failed for: {}", clean);
-                AppError::InvalidSecret
-            })?;
+            .filter(|bytes| !bytes.is_empty())
+            .ok_or(AppError::InvalidSecret)?;
         
         Ok(result)
     }

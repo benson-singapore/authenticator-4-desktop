@@ -251,7 +251,7 @@ pub async fn import_from_qr(
     };
 
     let accounts: Vec<crate::models::Account> = serde_json::from_str(&json_str)
-        .map_err(|e| format!("解析账户数据失败: {}. 数据: {}", e, json_str.chars().take(100).collect::<String>()))?;
+        .map_err(|_| "解析账户数据失败，请使用本应用导出的二维码或文件".to_string())?;
 
     let mut imported_count = 0;
 

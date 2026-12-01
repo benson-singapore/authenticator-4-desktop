@@ -1,0 +1,4 @@
+interface:
+  display_name: "Google Auth Tools Release"
+  short_description: "Release-note-first Apple Silicon DMG publishing through GitHub Actions"
+  default_prompt: "Use $google-auth-tools-release to confirm the exact version, prepare release notes, and verify the exact tag's Actions run and Release."

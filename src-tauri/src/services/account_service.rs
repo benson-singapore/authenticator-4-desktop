@@ -13,6 +13,11 @@ impl AccountService {
         req: CreateAccountRequest,
         master_key: &[u8; 32],
     ) -> Result<AccountResponse, AppError> {
+        if req.name.trim().is_empty() || req.group.trim().is_empty() {
+            return Err(AppError::Other("账户名称和分组不能为空".into()));
+        }
+        // Validate before writing: a failed TOTP must never leave an unreadable row.
+        let (code, remaining) = AuthService::get_current_totp_with_time(&req.secret)?;
         // Encrypt the secret
         let encrypted_secret = CryptoService::encrypt_secret(&req.secret, master_key)?;
 
@@ -52,9 +57,6 @@ impl AccountService {
         .bind(&account.sort_order)
         .execute(pool)
         .await?;
-
-        // Generate TOTP code
-        let (code, remaining) = AuthService::get_current_totp_with_time(&req.secret)?;
 
         Ok(AccountResponse {
             id: account.id,
@@ -137,6 +139,11 @@ impl AccountService {
         req: UpdateAccountRequest,
         master_key: &[u8; 32],
     ) -> Result<AccountResponse, AppError> {
+        if req.name.as_ref().is_some_and(|name| name.trim().is_empty())
+            || req.group.as_ref().is_some_and(|group| group.trim().is_empty())
+        {
+            return Err(AppError::Other("账户名称和分组不能为空".into()));
+        }
         // Check if account exists
         let _: Account = sqlx::query_as("SELECT * FROM accounts WHERE id = ?")
             .bind(account_id)
@@ -206,6 +213,40 @@ impl AccountService {
         .await?;
 
         Ok(groups)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    #[tokio::test]
+    async fn invalid_create_does_not_persist_and_edit_can_clear_issuer() {
+        let pool = SqlitePoolOptions::new().max_connections(1)
+            .connect("sqlite::memory:").await.unwrap();
+        sqlx::query(r#"CREATE TABLE accounts (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, "group" TEXT NOT NULL,
+            secret TEXT NOT NULL, issuer TEXT, color_tag TEXT, created_at TEXT NOT NULL,
+            last_used TEXT, sort_order INTEGER NOT NULL DEFAULT 0)"#)
+            .execute(&pool).await.unwrap();
+        let key = [7u8; 32];
+        let request = |secret: &str| CreateAccountRequest {
+            name: "Isolated test".into(), group: "默认".into(), secret: secret.into(),
+            issuer: Some("Fixture".into()), color_tag: None,
+        };
+        for secret in ["", "invalid!", "12345"] {
+            assert!(AccountService::create_account(&pool, request(secret), &key).await.is_err());
+        }
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM accounts").fetch_one(&pool).await.unwrap();
+        assert_eq!(count, 0);
+        let created = AccountService::create_account(&pool, request("JBSWY3DPEHPK3PXP"), &key).await.unwrap();
+        let updated = AccountService::update_account(&pool, &created.id, UpdateAccountRequest {
+            name: Some("Edited fixture".into()), group: None, issuer: Some(String::new()), color_tag: None,
+        }, &key).await.unwrap();
+        assert_eq!(updated.name, "Edited fixture");
+        assert_eq!(updated.issuer.as_deref(), Some(""));
+        assert_eq!(AccountService::get_all_accounts(&pool, &key).await.unwrap().len(), 1);
     }
 }
 

@@ -1,0 +1,100 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Apple Silicon DMG
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate exact tag, version contract and release note first
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$(git rev-parse HEAD)"
+          python3 .agents/skills/google-auth-tools-release/scripts/check-release.py "$TAG"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Set up Rust
+        run: |
+          rustup toolchain install 1.91.1 --profile minimal --target aarch64-apple-darwin
+          rustup default 1.91.1
+      - name: Install locked frontend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build application
+        run: npm run tauri:build -- --target aarch64-apple-darwin --bundles app -- --locked
+      - name: Ad-hoc sign and verify app (reject linker-only signature)
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          APP='src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Google Auth Manager.app'
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          DETAILS="$(codesign -d --verbose=4 "$APP" 2>&1)"
+          printf '%s\n' "$DETAILS"
+          printf '%s\n' "$DETAILS" | grep -F 'Signature=adhoc'
+          if printf '%s\n' "$DETAILS" | grep -q 'linker-signed'; then exit 1; fi
+          test -f "$APP/Contents/_CodeSignature/CodeResources"
+          EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
+          lipo "$APP/Contents/MacOS/$EXECUTABLE" -verify_arch arm64
+      - name: Package verified app in DMG
+        run: |
+          set -euo pipefail
+          mkdir -p dist/dmg-root
+          ditto 'src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Google Auth Manager.app' 'dist/dmg-root/Google Auth Manager.app'
+          ln -s /Applications dist/dmg-root/Applications
+          hdiutil create -volname 'Google Auth Manager' -srcfolder dist/dmg-root -ov -format UDZO "dist/Google.Auth.Manager_${TAG#v}_aarch64.dmg"
+          hdiutil verify "dist/Google.Auth.Manager_${TAG#v}_aarch64.dmg"
+      - name: Ensure remote tag still matches this run
+        run: |
+          set -euo pipefail
+          REMOTE_SHA="$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)"
+          test "$REMOTE_SHA" = "$(git rev-parse HEAD)"
+      - name: Create or update formal Release and upload DMG
+        run: |
+          set -euo pipefail
+          NOTE="docs/update/$TAG.md"
+          ASSET="dist/Google.Auth.Manager_${TAG#v}_aarch64.dmg"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+            gh release edit "$TAG" --title "Google Auth Manager $TAG" --notes-file "$NOTE" --draft=false --prerelease=false
+          else
+            gh release create "$TAG" "$ASSET" --verify-tag --title "Google Auth Manager $TAG" --notes-file "$NOTE"
+          fi
+      - name: Verify published body and asset
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json tagName,isDraft,isPrerelease,body,assets > "$RUNNER_TEMP/release.json"
+          python3 - <<'PY'
+          import json, os, pathlib
+          tag = os.environ['TAG']
+          release = json.loads(pathlib.Path(os.environ['RUNNER_TEMP'], 'release.json').read_text())
+          assert release['tagName'] == tag and not release['isDraft'] and not release['isPrerelease']
+          assert release['body'].replace('\r\n', '\n').rstrip('\n') == pathlib.Path(f'docs/update/{tag}.md').read_text().rstrip('\n')
+          name = f'Google.Auth.Manager_{tag[1:]}_aarch64.dmg'
+          assert any(a['name'] == name and a['size'] > 0 for a in release['assets'])
+          PY

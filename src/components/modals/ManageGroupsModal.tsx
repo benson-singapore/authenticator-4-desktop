@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -33,6 +33,12 @@ export function ManageGroupsModal({
   const [editingGroup, setEditingGroup] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const operation = useRef(false);
+  const handleClose = () => {
+    if (operation.current) return;
+    setNewGroupName(''); setEditingGroup(null); setEditName('');
+    onClose();
+  };
 
   const handleAddGroup = async () => {
     if (!newGroupName.trim()) {
@@ -40,6 +46,8 @@ export function ManageGroupsModal({
       return;
     }
 
+    if (operation.current) return;
+    operation.current = true;
     setIsLoading(true);
     try {
       await TauriClient.createGroup(newGroupName.trim());
@@ -56,6 +64,7 @@ export function ManageGroupsModal({
         alert('创建分组失败: ' + error);
       }
     } finally {
+      operation.current = false;
       setIsLoading(false);
     }
   };
@@ -67,15 +76,18 @@ export function ManageGroupsModal({
 
     if (!confirmed) return;
 
+    if (operation.current) return;
+    operation.current = true;
     setIsLoading(true);
     try {
       await TauriClient.deleteGroup(groupName);
-      onSuccess();
+      await onSuccess();
       alert('分组删除成功！');
     } catch (error) {
       console.error('Failed to delete group:', error);
       alert('删除分组失败: ' + error);
     } finally {
+      operation.current = false;
       setIsLoading(false);
     }
   };
@@ -101,22 +113,27 @@ export function ManageGroupsModal({
       return;
     }
 
+    if (operation.current) return;
+    operation.current = true;
     setIsLoading(true);
     try {
       // 使用 renameGroup 命令
       await TauriClient.renameGroup(editingGroup, editName.trim());
       alert('分组重命名成功！');
       cancelEdit();
-      onSuccess();
+      await onSuccess();
     } catch (error) {
       console.error('Failed to rename group:', error);
       alert('重命名分组失败: ' + error);
     } finally {
+      operation.current = false;
       setIsLoading(false);
     }
   };
 
   const handleReorder = async (groupName: string, direction: 'up' | 'down') => {
+    if (operation.current) return;
+    operation.current = true;
     setIsLoading(true);
     try {
       await TauriClient.reorderGroup(groupName, direction);
@@ -125,17 +142,18 @@ export function ManageGroupsModal({
       console.error('Failed to reorder group:', error);
       alert('排序失败: ' + error);
     } finally {
+      operation.current = false;
       setIsLoading(false);
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px]">
+    <Dialog open={isOpen} onOpenChange={open => { if (!open) handleClose(); }}>
+      <DialogContent className="sm:max-w-[500px]" closeDisabled={isLoading}>
         <DialogHeader>
           <DialogTitle>管理分组</DialogTitle>
           <DialogDescription>
-            创建、编辑或删除账户分组。注意：新建分组需要添加至少一个账户后才会显示。
+            创建、编辑或删除账户分组。删除分组时，账户会移至默认分组。
           </DialogDescription>
         </DialogHeader>
 
@@ -146,6 +164,7 @@ export function ManageGroupsModal({
             <div className="flex gap-2">
               <Input
                 placeholder="输入分组名称"
+                disabled={isLoading}
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
                 onKeyDown={(e) => {
@@ -184,6 +203,7 @@ export function ManageGroupsModal({
                         <div className="flex-1 flex gap-2">
                           <Input
                             value={editName}
+                            disabled={isLoading}
                             onChange={(e) => setEditName(e.target.value)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
@@ -206,6 +226,7 @@ export function ManageGroupsModal({
                             size="sm"
                             variant="outline"
                             onClick={cancelEdit}
+                            disabled={isLoading}
                           >
                             取消
                           </Button>
@@ -244,7 +265,8 @@ export function ManageGroupsModal({
                               size="sm"
                               variant="ghost"
                               onClick={() => startEdit(group.name)}
-                              disabled={isLoading}
+                              disabled={isLoading || group.name === '默认'}
+                              title={group.name === '默认' ? '默认分组不能重命名' : '编辑分组'}
                             >
                               <Edit className="h-4 w-4" />
                             </Button>
@@ -269,7 +291,7 @@ export function ManageGroupsModal({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={handleClose} disabled={isLoading}>
             关闭
           </Button>
         </DialogFooter>

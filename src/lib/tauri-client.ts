@@ -80,8 +80,8 @@ export class TauriClient {
     return await invoke('export_accounts', { accountIds });
   }
 
-  static async saveExportToFile(exportData: any): Promise<{ path: string }> {
-    return await invoke('save_export_to_file', { exportData });
+  static async saveExportToFile(exportData: { encrypted_data: string }): Promise<{ path: string }> {
+    return await invoke('save_export_to_file', { exportData: exportData.encrypted_data });
   }
 
   static async importFromQR(qrData: string, password?: string): Promise<{ imported_count: number }> {

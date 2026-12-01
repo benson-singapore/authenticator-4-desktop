@@ -36,6 +36,7 @@ next-env.d.ts
 # Rust/Tauri
 target/
 Cargo.lock
+!src-tauri/Cargo.lock
 **/*.rs.bk
 *.pdb
 

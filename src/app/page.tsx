@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { AccountCard } from '@/components/accounts/AccountCard';
 import { AddAccountModal } from '@/components/accounts/AddAccountModal';
@@ -41,6 +41,8 @@ export default function Home() {
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [feedback, setFeedback] = useState('');
+  const accountLoadVersion = useRef(0);
   const [isLocked, setIsLocked] = useState(false);
   const [hasPassword, setHasPassword] = useState(false);
   const [lastActivityTime, setLastActivityTime] = useState(Date.now());
@@ -137,20 +139,39 @@ export default function Home() {
   }, [showEditModal]);
 
   const loadAccounts = async () => {
+    const version = ++accountLoadVersion.current;
     try {
       const data = await TauriClient.getAllAccounts();
-      setAccounts(data);
+      if (version === accountLoadVersion.current) setAccounts(data);
     } catch (error) {
-      console.error('❌ Failed to load accounts:', error);
+      if (version === accountLoadVersion.current) setFeedback('账户刷新失败，请检查应用状态；稍后会自动重试。');
     } finally {
-      setIsLoading(false);
+      if (version === accountLoadVersion.current) setIsLoading(false);
     }
+  };
+
+  const handleAccountSaved = (account: Account, action: string) => {
+    // Apply the committed response immediately and discard older polling responses.
+    accountLoadVersion.current++;
+    const state = useAccountStore.getState();
+    const updated = [...state.accounts.filter(item => item.id !== account.id), account]
+      .sort((a, b) => a.group.localeCompare(b.group) || a.sort_order - b.sort_order);
+    setAccounts(updated);
+    const names = Array.from(new Set([...state.groups.map(group => group.name), account.group]));
+    setGroups(names.map(name => ({ name, count: updated.filter(item => item.group === name).length })));
+    if (state.selectedGroup !== '全部账户' && state.selectedGroup !== account.group) setSelectedGroup(account.group);
+    const query = state.searchQuery.toLowerCase();
+    if (query && !account.name.toLowerCase().includes(query) && !account.issuer?.toLowerCase().includes(query)) setSearchQuery('');
+    setFeedback(action);
+    setIsLoading(false);
   };
 
   const loadGroups = async () => {
     try {
       const data = await TauriClient.getGroups();
       setGroups(data);
+      const selected = useAccountStore.getState().selectedGroup;
+      if (selected !== '全部账户' && !data.some(group => group.name === selected)) setSelectedGroup('全部账户');
     } catch (error) {
       console.error('❌ Failed to load groups:', error);
     }
@@ -452,6 +473,10 @@ export default function Home() {
         </div>
 
         {/* Accounts List */}
+        {feedback && <div role="status" className="flex items-center justify-between gap-2 px-6 py-2 border-b text-sm">
+          <span>{feedback}</span>
+          <Button variant="ghost" size="sm" onClick={() => setFeedback('')}>关闭提示</Button>
+        </div>}
         <div className="flex-1 overflow-hidden">
           <ScrollArea className="h-full">
             <div className="p-6 space-y-3">
@@ -503,11 +528,9 @@ export default function Home() {
       <AddAccountModal
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
-        onSuccess={() => {
-          loadAccounts();
-          loadGroups();
-        }}
+        onSuccess={account => handleAccountSaved(account, '账户已添加')}
         groups={groupList.map((g) => g.name)}
+        selectedGroup={selectedGroup}
       />
 
       {/* Edit Account Modal */}
@@ -518,10 +541,7 @@ export default function Home() {
           setEditingAccount(null);
           setEditingAccountId(null);
         }}
-        onSuccess={() => {
-          loadAccounts();
-          loadGroups();
-        }}
+        onSuccess={account => handleAccountSaved(account, '修改已保存')}
         account={editingAccount}
         groups={groupList.map((g) => g.name)}
       />
@@ -530,10 +550,7 @@ export default function Home() {
       <ManageGroupsModal
         isOpen={showManageGroupsModal}
         onClose={() => setShowManageGroupsModal(false)}
-        onSuccess={() => {
-          loadAccounts();
-          loadGroups();
-        }}
+        onSuccess={async () => { await Promise.all([loadAccounts(), loadGroups()]); }}
         groups={groups}
       />
 

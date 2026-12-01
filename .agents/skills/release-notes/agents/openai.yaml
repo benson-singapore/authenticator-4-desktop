@@ -1,0 +1,3 @@
+interface:
+  display_name: "Release Notes (Google Auth Manager)"
+  short_description: "Check, add, or update the Google Auth Manager changelog in docs/update/"

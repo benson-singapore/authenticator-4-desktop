@@ -229,7 +229,6 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 
           // Try to import
           try {
-            console.log('QR Code Data:', qrData.substring(0, 100));
             // Check if it's Google Auth Migration format
             if (qrData.startsWith('otpauth-migration://')) {
               console.log('Detected Google Auth Migration format');
