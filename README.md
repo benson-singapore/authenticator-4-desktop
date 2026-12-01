@@ -1,76 +1,57 @@
-# Authenticator Desktop
+<div align="center">
+  <img src="src-tauri/icons/128x128@2x.png" alt="Google Auth Manager 应用图标" width="112" height="112">
+  <h1>Google Auth Manager</h1>
+  <p>Authenticator Desktop · 本地桌面 TOTP 验证器</p>
+  <p>让动态验证码、账户分组与日常管理，留在你的桌面。</p>
+  <p>
+    <a href="https://github.com/benson-singapore/authenticator-4-desktop/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/release-v0.1.0-2563eb" alt="正式版本 v0.1.0"></a>
+    <img src="https://img.shields.io/badge/macOS-Apple_Silicon-111827?logo=apple&amp;logoColor=white" alt="macOS Apple Silicon">
+    <img src="https://img.shields.io/badge/Tauri-1-24c8d8?logo=tauri&amp;logoColor=white" alt="Tauri 1">
+    <img src="https://img.shields.io/badge/Next.js-14-111827?logo=nextdotjs&amp;logoColor=white" alt="Next.js 14">
+    <img src="https://img.shields.io/badge/Rust-SQLite-cf7446?logo=rust&amp;logoColor=white" alt="Rust 与 SQLite">
+  </p>
+  <p>
+    <a href="https://github.com/benson-singapore/authenticator-4-desktop/releases/download/v0.1.0/Google.Auth.Manager_0.1.0_aarch64.dmg"><img src="https://img.shields.io/badge/下载_v0.1.0-macOS_Apple_Silicon_DMG-2563eb?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="下载正式版 v0.1.0 · macOS Apple Silicon DMG"></a>
+  </p>
+  <p><a href="https://github.com/benson-singapore/authenticator-4-desktop/releases/tag/v0.1.0">发布详情</a> · <a href="docs/update/v0.1.0.md">更新日志</a> · <a href="#界面预览">界面预览</a> · <a href="#安装与开始使用">开始使用</a></p>
+</div>
 
-一个本地桌面 TOTP 验证器，支持动态验证码、分组管理、批量导入导出和主密码锁屏。应用窗口和安装包名称目前仍为 **Google Auth Manager**。
+Google Auth Manager 是一个基于 Tauri 与 Rust 的本地验证器：查看并复制动态验证码，用分组、搜索和颜色标签整理账户，也可通过二维码或文件迁移数据。前端使用 Next.js 14、React 18、TypeScript、Tailwind CSS、shadcn/ui 与 Zustand，数据存储采用 SQLite / SQLx。
 
-项目使用 Tauri 1、Rust、SQLite / SQLx、Next.js 14、React、TypeScript、Tailwind CSS、shadcn/ui 和 Zustand。桌面配置面向 macOS，最低系统版本为 macOS 11；其他平台尚未在本项目中验证。
+## 功能亮点
 
-## 功能
+| 日常验证 | 账户管理 |
+| --- | --- |
+| **动态验证码** · 六位验证码与剩余时间，点击即可复制 | **清晰分组** · 分组筛选、账户搜索与颜色标签 |
+| **便捷添加** · 手动输入 Base32 密钥或上传二维码图片 | **资料编辑** · 修改名称、发行方、分组和颜色 |
+| **本地备份** · 单个、全部及批量选中账户导出 | **批量操作** · 选择多个账户导出或删除 |
+| **主密码锁屏** · 启动解锁、手动锁定与闲置自动锁定 | **灵活排序** · 分组排序与同组账户上下移动 |
 
-- 手动输入 Base32 密钥，或上传认证二维码图片添加账户。
-- 支持标准 `otpauth://totp/` 二维码和 Google Authenticator 迁移二维码；当前验证码固定为 **SHA1、6 位数字、30 秒周期**，新增时拒绝不兼容配置。
-- 查看验证码和剩余秒数，点击验证码或复制按钮复制；列表每秒向本地后端刷新。
-- 按账户名称、发行方搜索，按分组筛选，设置颜色标签。
-- 编辑账户名称、发行方、分组和颜色；账户密钥不能在编辑窗口修改。
-- 新建、重命名、删除及排序分组；账户上下移动只在同一分组内生效。
-- 单个、全部或批量选择账户导出，通过本应用的二维码 / 文件导入。
-- 设置主密码、手动锁定、五分钟无鼠标或键盘等活动后自动锁定；设置主密码后启动需解锁。
+当前 TOTP 支持 **SHA1 / 6 位 / 30 秒**；不支持 HOTP、其他位数或周期。主密码锁屏及备份的安全边界请阅读[数据与安全注意事项](#数据与安全注意事项)。
 
-## 开发环境
+## 界面预览
 
-准备 Node.js 18.17 或更高版本、npm、Rust 工具链（推荐与发布配置一致的 1.91.1）和 macOS Xcode Command Line Tools：
+<p align="center">
+  <a href="doc/screenshots/overview.png"><img src="doc/screenshots/overview.png" alt="账户概览：六个演示账户、动态验证码、分组与颜色标签" width="960"></a>
+  <br><sub>账户概览 · 动态验证码与分组一目了然</sub>
+</p>
 
-```bash
-xcode-select --install
-node --version
-npm --version
-rustc --version
-cargo --version
-```
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="doc/screenshots/search.png"><img src="doc/screenshots/search.png" alt="按 GitHub 发行方搜索演示账户" width="480"></a><br><sub>快速搜索 · 按名称或发行方定位</sub></td>
+    <td width="50%" align="center"><a href="doc/screenshots/batch-selection.png"><img src="doc/screenshots/batch-selection.png" alt="批量选择两个演示账户，显示导出与删除入口" width="480"></a><br><sub>批量选择 · 集中管理多个账户</sub></td>
+  </tr>
+</table>
 
-仓库提供 `src-tauri/Cargo.lock`，本地未设置 `rust-toolchain` 文件；发布工作流固定使用 Rust 1.91.1 和 Node.js 22，建议本地构建与之保持一致。以下命令均在项目根目录执行：
+点击图片查看原图。以上为 **macOS 27.0.1 / Apple Silicon 上运行的 v0.1.0 源码原生桌面测试构建**，使用独立应用标识与隔离数据库；所有账户和密钥均为专用模拟数据。截图展示实际界面，未合成控件；本次环境未能可靠显示新增/编辑弹窗，因此未收录该场景。
 
-```bash
-npm ci
-npm run tauri:dev
-```
+## 安装与开始使用
 
-`tauri:dev` 会自动启动 Next.js 开发服务（端口 3000）并编译、打开桌面窗口。不要再同时运行另一份 `npm run dev` 占用该端口。
+1. [下载 v0.1.0 Apple Silicon DMG](https://github.com/benson-singapore/authenticator-4-desktop/releases/download/v0.1.0/Google.Auth.Manager_0.1.0_aarch64.dmg)，打开后将 **Google Auth Manager** 拖入“应用程序”。
+2. 启动应用，点击“添加账户”，上传网站提供的认证二维码，或手动输入 Base32 密钥；核对资料后保存。
+3. 点击验证码复制，按需创建分组、设置颜色；在“设置 → 安全”配置主密码。
 
-只开发前端页面时：
-
-```bash
-npm run dev
-```
-
-浏览器打开 `http://localhost:3000`。普通浏览器没有 Tauri IPC 环境，账户数据库、密码、导入导出等功能需要在桌面窗口操作；浏览器预览不等于完整应用可用。
-
-## 构建与检查
-
-```bash
-# 前端校验与隔离回归测试
-npm run lint
-npx tsc --noEmit
-npm test
-
-# 前端静态构建，输出到 out/
-npm run build
-
-# Rust 测试（测试使用内存 SQLite，不读取个人数据库）
-cargo test --locked --manifest-path src-tauri/Cargo.toml
-
-# 桌面生产构建，会自动执行 npm run build
-npm run tauri:build
-```
-
-本地桌面产物默认位于 `src-tauri/target/release/bundle/`。如果配置了共享 `CARGO_TARGET_DIR` 或显式目标架构，请以 Cargo / Tauri 实际输出路径为准。本地构建不代表已完成签名、公证或发布；下述标签工作流另外执行 ad-hoc 签名与发布，未配置 Apple 开发者签名或公证。
-
-`npm run start` 是保留的 Next.js 脚本；本项目设置了 `output: 'export'`，静态预览应服务 `out/` 目录，桌面发行由 Tauri 加载该目录。
-
-### Tag 自动构建与发布
-
-实际入口为 [`.github/workflows/release.yml`](.github/workflows/release.yml)，推送 `v*` 标签时触发，并校验稳定版 `vX.Y.Z`、各版本字段及标签对应提交中的 `docs/update/vX.Y.Z.md`。工作流使用锁定依赖构建 Apple Silicon 应用，执行 ad-hoc 签名、校验并打包 DMG，随后创建或更新对应的 GitHub Release；ad-hoc 签名不包含 Apple 公证。
-
-发布操作规范见 [`.agents/skills/google-auth-tools-release/SKILL.md`](.agents/skills/google-auth-tools-release/SKILL.md)，更新日志规范见 [`.agents/skills/release-notes/SKILL.md`](.agents/skills/release-notes/SKILL.md)。发布前需明确版本、准备并提交对应更新日志；上述配置存在不表示 Actions 已执行或发布成功。
+正式安装包目前仅提供 **macOS Apple Silicon（aarch64）**。配置的最低系统版本为 macOS 11；Intel、Windows 与 Linux 未提供本次发布产物，也未验证。安装包采用 ad-hoc 签名，未经过 Apple 公证；首次打开如被系统拦截，请先核对下载来源，再使用 macOS“隐私与安全性”中的系统允许入口。
 
 ## 操作步骤
 
@@ -117,6 +98,70 @@ npm run tauri:build
 - 正常开发版和安装版可能访问同一应用数据目录。测试请使用隔离系统用户 / 容器环境或内存 SQLite，不要直接对个人数据库运行测试、迁移或重置脚本。
 - 仓库包含 `reset_db.sh` 等历史修复脚本，不是常规启动步骤。执行任何数据处理脚本前，先阅读脚本并备份个人数据；不要在问题排查输出中分享密钥、二维码原文或数据库内容。
 
+## 开发与发布
+
+<details>
+<summary>展开开发环境、构建检查与 Tag 发布说明</summary>
+
+### 开发环境
+
+准备 Node.js 18.17 或更高版本、npm、Rust 工具链（推荐与发布配置一致的 1.91.1）和 macOS Xcode Command Line Tools：
+
+```bash
+xcode-select --install
+node --version
+npm --version
+rustc --version
+cargo --version
+```
+
+仓库提供 `src-tauri/Cargo.lock`，本地未设置 `rust-toolchain` 文件；发布工作流固定使用 Rust 1.91.1 和 Node.js 22，建议本地构建与之保持一致。以下命令均在项目根目录执行：
+
+```bash
+npm ci
+npm run tauri:dev
+```
+
+`tauri:dev` 会自动启动 Next.js 开发服务（端口 3000）并编译、打开桌面窗口。不要再同时运行另一份 `npm run dev` 占用该端口。
+
+只开发前端页面时：
+
+```bash
+npm run dev
+```
+
+浏览器打开 `http://localhost:3000`。普通浏览器没有 Tauri IPC 环境，账户数据库、密码、导入导出等功能需要在桌面窗口操作；浏览器预览不等于完整应用可用。
+
+### 构建与检查
+
+```bash
+# 前端校验与隔离回归测试
+npm run lint
+npx tsc --noEmit
+npm test
+
+# 前端静态构建，输出到 out/
+npm run build
+
+# Rust 测试（测试使用内存 SQLite，不读取个人数据库）
+cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+# 桌面生产构建，会自动执行 npm run build
+npm run tauri:build
+```
+
+本地桌面产物默认位于 `src-tauri/target/release/bundle/`。如果配置了共享 `CARGO_TARGET_DIR` 或显式目标架构，请以 Cargo / Tauri 实际输出路径为准。本地构建不代表已完成签名、公证或发布；下述标签工作流另外执行 ad-hoc 签名与发布，未配置 Apple 开发者签名或公证。
+
+`npm run start` 是保留的 Next.js 脚本；本项目设置了 `output: 'export'`，静态预览应服务 `out/` 目录，桌面发行由 Tauri 加载该目录。
+
+#### Tag 自动构建与发布
+
+实际入口为 [`.github/workflows/release.yml`](.github/workflows/release.yml)，推送 `v*` 标签时触发，并校验稳定版 `vX.Y.Z`、各版本字段及标签对应提交中的 `docs/update/vX.Y.Z.md`。工作流使用锁定依赖构建 Apple Silicon 应用，执行 ad-hoc 签名、校验并打包 DMG，随后创建或更新对应的 GitHub Release；ad-hoc 签名不包含 Apple 公证。
+
+发布操作规范见 [`.agents/skills/google-auth-tools-release/SKILL.md`](.agents/skills/google-auth-tools-release/SKILL.md)，更新日志规范见 [`.agents/skills/release-notes/SKILL.md`](.agents/skills/release-notes/SKILL.md)。发布前需明确版本、准备并提交对应更新日志；上述配置存在不表示 Actions 已执行或发布成功。
+
+</details>
+
 ## 目录
 
 ```text
@@ -130,7 +175,7 @@ src-tauri/src/commands/   Tauri 命令
 src-tauri/src/services/   账户、验证码与加密逻辑
 src-tauri/src/database/   SQLite 初始化
 tests/                    使用合成数据的前端回归测试
-doc/                      现有页面截图
+doc/screenshots/          README 原生演示截图
 ```
 
 ## 许可证
