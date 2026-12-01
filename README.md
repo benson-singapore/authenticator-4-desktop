@@ -4,16 +4,16 @@
   <p>Authenticator Desktop · 本地桌面 TOTP 验证器</p>
   <p>让动态验证码、账户分组与日常管理，留在你的桌面。</p>
   <p>
-    <a href="https://github.com/benson-singapore/authenticator-4-desktop/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/release-v0.1.0-2563eb" alt="正式版本 v0.1.0"></a>
+    <a href="https://github.com/benson-singapore/authenticator-4-desktop/releases/tag/v0.1.1"><img src="https://img.shields.io/badge/release-v0.1.1-2563eb" alt="正式版本 v0.1.1"></a>
     <img src="https://img.shields.io/badge/macOS-Apple_Silicon-111827?logo=apple&amp;logoColor=white" alt="macOS Apple Silicon">
     <img src="https://img.shields.io/badge/Tauri-1-24c8d8?logo=tauri&amp;logoColor=white" alt="Tauri 1">
     <img src="https://img.shields.io/badge/Next.js-14-111827?logo=nextdotjs&amp;logoColor=white" alt="Next.js 14">
     <img src="https://img.shields.io/badge/Rust-SQLite-cf7446?logo=rust&amp;logoColor=white" alt="Rust 与 SQLite">
   </p>
   <p>
-    <a href="https://github.com/benson-singapore/authenticator-4-desktop/releases/download/v0.1.0/Google.Auth.Manager_0.1.0_aarch64.dmg"><img src="https://img.shields.io/badge/下载_v0.1.0-macOS_Apple_Silicon_DMG-2563eb?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="下载正式版 v0.1.0 · macOS Apple Silicon DMG"></a>
+    <a href="https://github.com/benson-singapore/authenticator-4-desktop/releases/download/v0.1.1/Google.Auth.Manager_0.1.1_aarch64.dmg"><img src="https://img.shields.io/badge/下载_v0.1.1-macOS_Apple_Silicon_DMG-2563eb?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="下载正式版 v0.1.1 · macOS Apple Silicon DMG"></a>
   </p>
-  <p><a href="https://github.com/benson-singapore/authenticator-4-desktop/releases/tag/v0.1.0">发布详情</a> · <a href="docs/update/v0.1.0.md">更新日志</a> · <a href="#界面预览">界面预览</a> · <a href="#安装与开始使用">开始使用</a></p>
+  <p><a href="https://github.com/benson-singapore/authenticator-4-desktop/releases/tag/v0.1.1">发布详情</a> · <a href="docs/update/v0.1.1.md">更新日志</a> · <a href="#界面预览">界面预览</a> · <a href="#安装与开始使用">开始使用</a></p>
 </div>
 
 Google Auth Manager 是一个基于 Tauri 与 Rust 的本地验证器：查看并复制动态验证码，用分组、搜索和颜色标签整理账户，也可通过二维码或文件迁移数据。前端使用 Next.js 14、React 18、TypeScript、Tailwind CSS、shadcn/ui 与 Zustand，数据存储采用 SQLite / SQLx。
@@ -47,7 +47,7 @@ Google Auth Manager 是一个基于 Tauri 与 Rust 的本地验证器：查看�
 
 ## 安装与开始使用
 
-1. [下载 v0.1.0 Apple Silicon DMG](https://github.com/benson-singapore/authenticator-4-desktop/releases/download/v0.1.0/Google.Auth.Manager_0.1.0_aarch64.dmg)，打开后将 **Google Auth Manager** 拖入“应用程序”。
+1. [下载 v0.1.1 Apple Silicon DMG](https://github.com/benson-singapore/authenticator-4-desktop/releases/download/v0.1.1/Google.Auth.Manager_0.1.1_aarch64.dmg)，打开后将 **Google Auth Manager** 拖入“应用程序”。
 2. 启动应用，点击“添加账户”，上传网站提供的认证二维码，或手动输入 Base32 密钥；核对资料后保存。
 3. 点击验证码复制，按需创建分组、设置颜色；在“设置 → 安全”配置主密码。
 
