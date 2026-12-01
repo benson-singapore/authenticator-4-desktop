@@ -1,5 +1,7 @@
 'use client';
 
+import { AppVersion } from '@/components/layout/AppVersion';
+
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -62,6 +64,8 @@ export const PasswordLock: React.FC<PasswordLockProps> = ({
             {isFirstTime ? '请设置主密码以保护您的账户' : '请输入密码解锁'}
           </p>
         </div>
+
+        <AppVersion />
 
         {/* Password Form */}
         <form onSubmit={handleSubmit} className="space-y-4">

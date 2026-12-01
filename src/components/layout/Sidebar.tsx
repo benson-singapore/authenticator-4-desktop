@@ -1,5 +1,7 @@
 'use client';
 
+import { AppVersion } from '@/components/layout/AppVersion';
+
 import React from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -90,6 +92,7 @@ export function Sidebar({
 
       {/* Footer */}
       <div className="p-3 border-t space-y-2">
+        <AppVersion />
         <Button 
           onClick={onAddGroup} 
           className="w-full" 

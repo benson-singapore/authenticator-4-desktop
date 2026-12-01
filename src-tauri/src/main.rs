@@ -5,6 +5,7 @@ mod commands;
 mod database;
 mod models;
 mod services;
+mod updates;
 
 use database::init_db;
 use commands::*;
@@ -29,6 +30,8 @@ fn main() {
 
     tauri::Builder::default()
         .setup(|app| {
+            updates::start(app);
+
             // Get app data directory
             let app_data_dir = app
                 .path_resolver()
@@ -60,6 +63,9 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            updates::get_app_version,
+            updates::get_release_update,
+            updates::open_release_update,
             create_account,
             get_all_accounts,
             get_account,
