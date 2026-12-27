@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TauriClient } from '@/lib/tauri-client';
+import { parseOTP } from '@/lib/account-form';
 import { Upload, QrCode, CheckCircle, Image as ImageIcon } from 'lucide-react';
 import jsQR from 'jsqr';
 
@@ -320,12 +321,18 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     try {
       console.log('Importing QR data, length:', qrData.length);
       
-      // Parse and import QR data
-      const result = await TauriClient.importFromQR(qrData, password || undefined);
-      console.log('Import result:', result);
+      let importedCount: number;
+      if (qrData.startsWith('otpauth://')) {
+        const { name, issuer, secret } = parseOTP(qrData);
+        await TauriClient.createAccount({ name: name || 'TOTP 账户', issuer, secret, group: '默认' });
+        importedCount = 1;
+      } else {
+        const result = await TauriClient.importFromQR(qrData, password || undefined);
+        importedCount = result.imported_count;
+      }
       
-      if (result.imported_count > 0) {
-        setSuccess(`成功导入 ${result.imported_count} 个账户`);
+      if (importedCount > 0) {
+        setSuccess(`成功导入 ${importedCount} 个账户`);
       } else {
         setError('未能导入任何账户');
       }
