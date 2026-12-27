@@ -48,8 +48,14 @@ pub struct AppSettingsResponse {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ExportAccountsResponse {
-    pub qr_code_data: String,
+    pub qr_code_data: Option<String>,
     pub encrypted_data: String,
+}
+
+#[derive(Serialize)]
+pub struct ExportTotpResponse {
+    pub qr_code_data: String,
+    pub secret: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

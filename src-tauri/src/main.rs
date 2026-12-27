@@ -85,6 +85,7 @@ fn main() {
             import_backup,
             get_app_settings,
             export_accounts,
+            export_account_totp,
             save_export_to_file,
             import_from_qr,
             import_from_file,

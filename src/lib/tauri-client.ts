@@ -76,8 +76,12 @@ export class TauriClient {
     return await invoke('get_app_settings');
   }
 
-  static async exportAccounts(accountIds: string[]): Promise<{ qr_code_data: string; encrypted_data: string }> {
+  static async exportAccounts(accountIds: string[]): Promise<{ qr_code_data: string | null; encrypted_data: string }> {
     return await invoke('export_accounts', { accountIds });
+  }
+
+  static async exportAccountTotp(accountId: string, password: string): Promise<{ qr_code_data: string; secret: string }> {
+    return await invoke('export_account_totp', { accountId, password });
   }
 
   static async saveExportToFile(exportData: { encrypted_data: string }): Promise<{ path: string }> {

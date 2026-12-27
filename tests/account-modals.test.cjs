@@ -34,11 +34,48 @@ Module._load = function (request, parent, isMain) {
 };
 const { AddAccountModal } = require('../src/components/accounts/AddAccountModal.tsx');
 const { EditAccountModal } = require('../src/components/accounts/EditAccountModal.tsx');
+const { ExportModal } = require('../src/components/modals/ExportModal.tsx');
 const { AccountDetailsFields } = require('../src/components/accounts/AccountDetailsFields.tsx');
 const account = { id: 'fixture', name: 'Test', issuer: 'Fixture', group: '工作', code: '123456', remaining_seconds: 30, sort_order: 0, created_at: '' };
 const submit = view => view.root.findByType('form').props.onSubmit({ preventDefault() {} });
 const details = view => view.root.findByType(AccountDetailsFields);
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
+
+test('backup export defaults to the current group and submits only checked accounts', async () => {
+  const accounts = [
+    account,
+    { ...account, id: 'same-group', name: 'Work fixture' },
+    { ...account, id: 'outside-group', group: '个人', name: 'Personal fixture' },
+  ];
+  const props = { accounts, mode: { kind: 'backup', group: '工作' }, onClose() {} };
+  const calls = [];
+  client.verifyMasterPassword = async () => true;
+  client.exportAccounts = async ids => {
+    calls.push(ids);
+    return { qr_code_data: null, encrypted_data: 'fixture-backup' };
+  };
+  const view = create(React.createElement(ExportModal, props));
+  const boxes = () => view.root.findAllByType('Checkbox');
+  const button = label => view.root.find(node => node.type === 'Button' && node.props.children === label);
+
+  assert.deepEqual(boxes().map(box => box.props.checked), [true, true]);
+  act(() => button('取消全选').props.onClick());
+  assert.equal(button('导出').props.disabled, true);
+  act(() => button('全选').props.onClick());
+  act(() => boxes()[0].props.onCheckedChange(false));
+  act(() => view.root.findByType('Input').props.onChange({ target: { value: 'fixture-password' } }));
+  await act(async () => { await submit(view); });
+  assert.deepEqual(calls, [['same-group']]);
+  assert.equal(view.root.findAllByType('img').length, 0);
+  assert.ok(view.root.find(node => node.type === 'Button' && node.children.includes('保存为文件')));
+  view.unmount();
+
+  const batch = create(React.createElement(ExportModal, {
+    ...props, mode: { ...props.mode, accountIds: ['same-group', 'outside-group'] },
+  }));
+  assert.deepEqual(batch.root.findAllByType('Checkbox').map(box => box.props.checked), [false, true]);
+  batch.unmount();
+});
 
 test('add defaults to selected group, trims inputs, prevents duplicate saves and blocks closing', async () => {
   let view, first, second, saved, closed = 0, calls = 0;

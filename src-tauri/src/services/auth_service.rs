@@ -70,6 +70,12 @@ impl AuthService {
         Ok(result)
     }
 
+    /// Encode the stored key bytes as unpadded Base32 for authenticator apps.
+    pub fn canonical_secret(secret: &str) -> Result<String, AppError> {
+        let bytes = Self::base32_decode(secret)?;
+        Ok(base32::encode(Alphabet::RFC4648 { padding: false }, &bytes))
+    }
+
     /// Parse otpauth:// URI
     pub fn parse_otpauth_uri(uri: &str) -> Result<(String, String, Option<String>), AppError> {
         if !uri.starts_with("otpauth://totp/") {

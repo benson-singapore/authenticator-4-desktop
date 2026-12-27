@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import { Account, Group } from '@/types';
 
+export function accountsInGroup(accounts: Account[], group: string): Account[] {
+  return group === '全部账户' ? accounts : accounts.filter(account => account.group === group);
+}
+
 interface AccountStore {
   accounts: Account[];
   groups: Group[];
@@ -26,12 +30,7 @@ export const useAccountStore = create<AccountStore>((set, get) => ({
   
   filteredAccounts: () => {
     const { accounts, selectedGroup, searchQuery } = get();
-    let filtered = accounts;
-    
-    // Filter by group
-    if (selectedGroup !== '全部账户') {
-      filtered = filtered.filter(acc => acc.group === selectedGroup);
-    }
+    let filtered = accountsInGroup(accounts, selectedGroup);
     
     // Filter by search query
     if (searchQuery) {

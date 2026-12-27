@@ -1,35 +1,31 @@
 use crate::models::*;
-use crate::services::CryptoService;
+use crate::services::{AuthService, CryptoService};
 use sqlx::SqlitePool;
 use tauri::State;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
-use qrcode::{QrCode, render::svg};
+use qrcode::{types::QrError, QrCode, render::svg};
 
 #[tauri::command]
 pub async fn verify_master_password(
     pool: State<'_, SqlitePool>,
     password: String,
 ) -> Result<PasswordVerificationResponse, String> {
+    let valid = check_master_password(pool.inner(), &password).await?;
+    Ok(PasswordVerificationResponse { valid })
+}
+
+async fn check_master_password(pool: &SqlitePool, password: &str) -> Result<bool, String> {
     // Get stored password hash
     let row: Option<(String,)> = sqlx::query_as(
         "SELECT value FROM settings WHERE key = 'master_password_hash'"
     )
-    .fetch_optional(pool.inner())
+    .fetch_optional(pool)
     .await
     .map_err(|e| e.to_string())?;
 
-    if let Some((hash,)) = row {
-        if hash.is_empty() {
-            // No password set yet
-            return Ok(PasswordVerificationResponse { valid: false });
-        }
-
-        let valid = CryptoService::verify_password(&password, &hash)
-            .map_err(|e| e.to_string())?;
-
-        Ok(PasswordVerificationResponse { valid })
-    } else {
-        Ok(PasswordVerificationResponse { valid: false })
+    match row {
+        Some((hash,)) if !hash.is_empty() => Ok(CryptoService::verify_password(password, &hash)?),
+        _ => Ok(false),
     }
 }
 
@@ -164,7 +160,10 @@ pub async fn export_accounts(
     pool: State<'_, SqlitePool>,
     account_ids: Vec<String>,
 ) -> Result<ExportAccountsResponse, String> {
-    // Fetch accounts
+    if account_ids.is_empty() {
+        return Err("请至少选择一个账户".into());
+    }
+
     let mut accounts = Vec::new();
     for id in account_ids {
         let account: Option<crate::models::Account> = sqlx::query_as(
@@ -175,36 +174,182 @@ pub async fn export_accounts(
         .await
         .map_err(|e| e.to_string())?;
 
-        if let Some(acc) = account {
-            accounts.push(acc);
-        }
+        accounts.push(account.ok_or("所选账户已不存在，请重新选择")?);
     }
 
-    // Create export data
-    let export_data = serde_json::to_string(&accounts)
+    prepare_backup(&accounts)
+}
+
+fn prepare_backup(accounts: &[Account]) -> Result<ExportAccountsResponse, String> {
+    let export_data = serde_json::to_string(accounts)
         .map_err(|e| e.to_string())?;
 
-    // Encrypt data
+    // The serialized account secrets are already encrypted.
     let encrypted_data = BASE64.encode(export_data.as_bytes());
-
-    // Generate QR code as SVG (more compatible)
-    let qr = QrCode::new(encrypted_data.as_bytes())
-        .map_err(|e| e.to_string())?;
-    
-    let svg_string = qr.render()
-        .min_dimensions(200, 200)
-        .dark_color(svg::Color("#000000"))
-        .light_color(svg::Color("#ffffff"))
-        .build();
-
-    // Convert SVG to base64 data URI
-    let svg_base64 = BASE64.encode(svg_string.as_bytes());
-    let qr_code_data = format!("data:image/svg+xml;base64,{}", svg_base64);
+    let qr_code_data = match qr_data_uri(&encrypted_data, 200) {
+        Ok(qr) => Some(qr),
+        Err(QrError::DataTooLong) => None,
+        Err(error) => return Err(error.to_string()),
+    };
 
     Ok(ExportAccountsResponse {
         qr_code_data,
         encrypted_data,
     })
+}
+
+#[tauri::command]
+pub async fn export_account_totp(
+    pool: State<'_, SqlitePool>,
+    master_key: State<'_, [u8; 32]>,
+    account_id: String,
+    password: String,
+) -> Result<ExportTotpResponse, String> {
+    export_totp(pool.inner(), master_key.inner(), &account_id, &password).await
+}
+
+async fn export_totp(
+    pool: &SqlitePool,
+    master_key: &[u8; 32],
+    account_id: &str,
+    password: &str,
+) -> Result<ExportTotpResponse, String> {
+    if !check_master_password(pool, password).await? {
+        return Err("主密码错误".into());
+    }
+
+    let (name, issuer, encrypted_secret): (String, Option<String>, String) =
+        sqlx::query_as("SELECT name, issuer, secret FROM accounts WHERE id = ?")
+            .bind(account_id)
+            .fetch_optional(pool)
+            .await
+            .map_err(|e| e.to_string())?
+            .ok_or("账户不存在")?;
+    let secret = AuthService::canonical_secret(&CryptoService::decrypt_secret(
+        &encrypted_secret,
+        master_key,
+    )?)?;
+    let uri = totp_uri(&name, issuer.as_deref(), &secret);
+    Ok(ExportTotpResponse {
+        qr_code_data: qr_data_uri(&uri, 512)
+            .map_err(|_| "无法生成二维码，导出数据过长".to_string())?,
+        secret,
+    })
+}
+
+fn totp_uri(name: &str, issuer: Option<&str>, secret: &str) -> String {
+    fn encode(value: &str) -> String {
+        url::form_urlencoded::byte_serialize(value.as_bytes())
+            .collect::<String>()
+            .replace('+', "%20")
+    }
+
+    // The label reserves ASCII colons as the issuer separator.
+    let name = match name.trim() {
+        "" | "." | ".." => "TOTP 账户".into(),
+        name => name.replace(':', "："),
+    };
+    let label = encode(&name);
+    let params = format!("secret={secret}&algorithm=SHA1&digits=6&period=30");
+    match issuer.map(str::trim).filter(|issuer| !issuer.is_empty()) {
+        Some(issuer) => {
+            let issuer = encode(&issuer.replace(':', "："));
+            format!("otpauth://totp/{issuer}:{label}?{params}&issuer={issuer}")
+        }
+        None => format!("otpauth://totp/{label}?{params}"),
+    }
+}
+
+fn qr_data_uri(payload: &str, size: u32) -> Result<String, QrError> {
+    let qr = QrCode::new(payload.as_bytes())?;
+    let svg_string = qr.render()
+        .min_dimensions(size, size)
+        .dark_color(svg::Color("#000000"))
+        .light_color(svg::Color("#ffffff"))
+        .build();
+
+    Ok(format!("data:image/svg+xml;base64,{}", BASE64.encode(svg_string)))
+}
+
+#[cfg(test)]
+mod totp_export_tests {
+    use super::*;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    #[test]
+    fn oversized_backup_keeps_every_account_available_for_file_export() {
+        let fixture = Account {
+            id: "fixture".into(),
+            name: "Backup fixture".into(),
+            group: "工作".into(),
+            secret: "encrypted fixture".into(),
+            issuer: None,
+            color_tag: None,
+            created_at: String::new(),
+            last_used: None,
+            sort_order: 0,
+        };
+        assert!(prepare_backup(std::slice::from_ref(&fixture))
+            .unwrap()
+            .qr_code_data
+            .is_some());
+
+        let accounts: Vec<_> = (0..40)
+            .map(|i| Account {
+                id: i.to_string(),
+                ..fixture.clone()
+            })
+            .collect();
+        let exported = prepare_backup(&accounts).unwrap();
+        assert!(exported.qr_code_data.is_none());
+        let restored: Vec<Account> =
+            serde_json::from_slice(&BASE64.decode(exported.encrypted_data).unwrap()).unwrap();
+        assert!(restored
+            .iter()
+            .map(|account| &account.id)
+            .eq(accounts.iter().map(|account| &account.id)));
+    }
+
+    #[tokio::test]
+    async fn exports_standard_qr_and_canonical_key_after_password_check() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        sqlx::query("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT, issuer TEXT, secret TEXT)")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let key = [7; 32];
+        let password = "fixture-password";
+        let legacy_secret = "jbsw y3dp ehpk3pxp";
+        let encrypted = CryptoService::encrypt_secret(legacy_secret, &key).unwrap();
+        sqlx::query("INSERT INTO accounts VALUES ('fixture', '测试/a+b@example.com', 'ACME & Co', ?)")
+            .bind(encrypted)
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        assert!(export_totp(&pool, &key, "fixture", password).await.is_err());
+        sqlx::query("INSERT INTO settings VALUES ('master_password_hash', ?)")
+            .bind(CryptoService::hash_password(password).unwrap())
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(export_totp(&pool, &key, "fixture", "wrong-password").await.is_err());
+        assert!(export_totp(&pool, &key, "missing", password).await.is_err());
+
+        let exported = export_totp(&pool, &key, "fixture", password).await.unwrap();
+        assert_eq!(exported.secret, "JBSWY3DPEHPK3PXP");
+        let expected = "otpauth://totp/ACME%20%26%20Co:%E6%B5%8B%E8%AF%95%2Fa%2Bb%40example.com?secret=JBSWY3DPEHPK3PXP&algorithm=SHA1&digits=6&period=30&issuer=ACME%20%26%20Co";
+        assert_eq!(exported.qr_code_data, qr_data_uri(expected, 512).unwrap());
+    }
 }
 
 #[tauri::command]

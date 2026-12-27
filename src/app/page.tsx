@@ -7,7 +7,7 @@ import { AddAccountModal } from '@/components/accounts/AddAccountModal';
 import { EditAccountModal } from '@/components/accounts/EditAccountModal';
 import { ManageGroupsModal } from '@/components/modals/ManageGroupsModal';
 import { SettingsModal } from '@/components/modals/SettingsModal';
-import { ExportModal } from '@/components/modals/ExportModal';
+import { ExportModal, type ExportMode } from '@/components/modals/ExportModal';
 import { ImportModal } from '@/components/modals/ImportModal';
 import { PasswordLock } from '@/components/auth/PasswordLock';
 import { ConfirmPasswordModal } from '@/components/modals/ConfirmPasswordModal';
@@ -36,7 +36,7 @@ export default function Home() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showManageGroupsModal, setShowManageGroupsModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportMode, setExportMode] = useState<ExportMode | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
@@ -77,6 +77,7 @@ export default function Home() {
   };
 
   useEffect(() => {
+    if (isLocked) setExportMode(null);
     if (!isLocked) {
       loadAccounts();
       loadGroups();
@@ -251,7 +252,7 @@ export default function Home() {
       setShowSettingsModal(true);
       return;
     }
-    setShowExportModal(true);
+    setExportMode({ kind: 'backup', group: selectedGroup });
   };
 
   const handleExportSingle = (accountId: string) => {
@@ -260,8 +261,7 @@ export default function Home() {
       setShowSettingsModal(true);
       return;
     }
-    setSelectedAccountIds([accountId]);
-    setShowExportModal(true);
+    setExportMode({ kind: 'totp', accountId });
   };
 
   const handleReorder = async (accountId: string, direction: 'up' | 'down') => {
@@ -316,7 +316,7 @@ export default function Home() {
       setShowSettingsModal(true);
       return;
     }
-    setShowExportModal(true);
+    setExportMode({ kind: 'backup', group: selectedGroup, accountIds: selectedAccountIds });
   };
 
   const handleImport = () => {
@@ -454,7 +454,7 @@ export default function Home() {
                 >
                   <CheckSquare className="h-4 w-4" />
                 </Button>
-                <Button variant="outline" size="icon" onClick={handleExport} title="导出全部">
+                <Button variant="outline" size="icon" onClick={handleExport} title="导出账户" aria-label="导出账户">
                   <Download className="h-4 w-4" />
                 </Button>
               </>
@@ -566,16 +566,19 @@ export default function Home() {
       />
 
       {/* Export Modal */}
-      <ExportModal
-        isOpen={showExportModal}
-        onClose={() => {
-          setShowExportModal(false);
-          setSelectedAccountIds([]);
-          setIsSelectionMode(false);
-        }}
-        accounts={accounts}
-        selectedAccounts={selectedAccountIds}
-      />
+      {exportMode && (
+        <ExportModal
+          onClose={() => {
+            setExportMode(null);
+            if (exportMode.kind === 'backup' && exportMode.accountIds) {
+              setSelectedAccountIds([]);
+              setIsSelectionMode(false);
+            }
+          }}
+          accounts={accounts}
+          mode={exportMode}
+        />
+      )}
 
       {/* Import Modal */}
       <ImportModal
